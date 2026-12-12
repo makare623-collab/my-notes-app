@@ -1,0 +1,1132 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Персональний менеджер нотаток — працює офлайн, зберігає дані у вашому браузері." />
+  <title>Нотатки — персональний менеджер</title>
+  <style>
+    /* ===== Змінні та базові стилі ===== */
+    :root {
+      --bg: #f5f7fb;
+      --surface: #ffffff;
+      --surface-2: #eef1f7;
+      --text: #1c2333;
+      --text-muted: #5b6478;
+      --accent: #4f6ef7;
+      --accent-hover: #3d59d9;
+      --danger: #e5484d;
+      --danger-hover: #c93a3f;
+      --success: #2fa36b;
+      --border: #e3e8f0;
+      --shadow: 0 4px 16px rgba(28, 35, 51, 0.08);
+      --shadow-lg: 0 12px 32px rgba(28, 35, 51, 0.14);
+      --radius: 16px;
+      --radius-sm: 10px;
+      --transition: 0.2s ease;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0f1420;
+      --surface: #1a2030;
+      --surface-2: #232b3f;
+      --text: #e8ecf5;
+      --text-muted: #9aa4bb;
+      --accent: #6c85ff;
+      --accent-hover: #8a9dff;
+      --danger: #ff6b6f;
+      --danger-hover: #ff8a8d;
+      --success: #4ecb8f;
+      --border: #2c3550;
+      --shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+      --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.55;
+      transition: background var(--transition), color var(--transition);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ===== Контейнер ===== */
+    .app {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 1rem;
+    }
+
+    /* ===== Шапка ===== */
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.75rem 0 1.25rem;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .brand svg {
+      width: 32px;
+      height: 32px;
+      flex-shrink: 0;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 0.5rem;
+    }
+
+    /* ===== Кнопки ===== */
+    button {
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-weight: 600;
+      border: none;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      padding: 0.65rem 1.1rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      transition: background var(--transition), transform var(--transition), box-shadow var(--transition);
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    button:active {
+      transform: scale(0.97);
+    }
+
+    button:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      box-shadow: var(--shadow);
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .btn-ghost {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-ghost:hover {
+      background: var(--surface-2);
+    }
+
+    .btn-danger {
+      background: transparent;
+      color: var(--danger);
+      border: 1px solid transparent;
+      padding: 0.5rem;
+    }
+
+    .btn-danger:hover {
+      background: rgba(229, 72, 77, 0.1);
+    }
+
+    /* ===== Панель керування ===== */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-bottom: 1.25rem;
+      align-items: stretch;
+    }
+
+    .search-wrap {
+      flex: 1 1 220px;
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .search-wrap svg {
+      position: absolute;
+      left: 0.9rem;
+      width: 18px;
+      height: 18px;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    #searchInput {
+      width: 100%;
+      font-family: inherit;
+      font-size: 0.95rem;
+      padding: 0.7rem 1rem 0.7rem 2.6rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      transition: border-color var(--transition), box-shadow var(--transition);
+    }
+
+    #searchInput:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(79, 110, 247, 0.15);
+    }
+
+    #sortSelect {
+      font-family: inherit;
+      font-size: 0.95rem;
+      padding: 0.7rem 1rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    #sortSelect:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    /* ===== Категорії ===== */
+    .categories {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .chip {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      padding: 0.4rem 0.9rem;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all var(--transition);
+    }
+
+    .chip:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .chip.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    /* ===== Сітка нотаток ===== */
+    .notes-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1rem;
+    }
+
+    @media (min-width: 600px) {
+      .notes-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (min-width: 900px) {
+      .notes-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    /* ===== Картка нотатки ===== */
+    .note-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.1rem;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+      animation: fadeIn 0.25s ease;
+      transition: transform var(--transition), box-shadow var(--transition);
+    }
+
+    .note-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-lg);
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .note-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .note-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      line-height: 1.35;
+      word-break: break-word;
+      flex: 1;
+    }
+
+    .note-cat {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      background: var(--surface-2);
+      color: var(--text-muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .note-body {
+      font-size: 0.92rem;
+      color: var(--text-muted);
+      white-space: pre-wrap;
+      word-break: break-word;
+      flex: 1;
+    }
+
+    .note-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding-top: 0.4rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .note-actions {
+      display: flex;
+      gap: 0.25rem;
+    }
+
+    .icon-btn {
+      background: transparent;
+      border: none;
+      padding: 0.4rem;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      transition: background var(--transition), color var(--transition);
+    }
+
+    .icon-btn:hover {
+      background: var(--surface-2);
+      color: var(--text);
+    }
+
+    .icon-btn.danger:hover {
+      background: rgba(229, 72, 77, 0.12);
+      color: var(--danger);
+    }
+
+    .icon-btn svg {
+      width: 17px;
+      height: 17px;
+    }
+
+    /* ===== Порожній стан ===== */
+    .empty-state {
+      text-align: center;
+      padding: 3rem 1rem;
+      color: var(--text-muted);
+      grid-column: 1 / -1;
+    }
+
+    .empty-state .emoji {
+      font-size: 3rem;
+      display: block;
+      margin-bottom: 0.75rem;
+      animation: float 3s ease-in-out infinite;
+    }
+
+    @keyframes float {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-8px); }
+    }
+
+    .empty-state h2 {
+      font-size: 1.2rem;
+      color: var(--text);
+      margin-bottom: 0.4rem;
+    }
+
+    .empty-state p {
+      font-size: 0.92rem;
+      max-width: 320px;
+      margin: 0 auto;
+    }
+
+    /* ===== Модальне вікно ===== */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 20, 32, 0.55);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      z-index: 100;
+      animation: fadeIn 0.15s ease;
+    }
+
+    .modal-overlay.open {
+      display: flex;
+    }
+
+    .modal {
+      background: var(--surface);
+      border-radius: var(--radius);
+      width: 100%;
+      max-width: 480px;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 1.5rem;
+      box-shadow: var(--shadow-lg);
+      animation: slideUp 0.2s ease;
+    }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(16px) scale(0.98); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .modal h2 {
+      font-size: 1.2rem;
+      margin-bottom: 1rem;
+    }
+
+    .field {
+      margin-bottom: 0.9rem;
+    }
+
+    .field label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 0.35rem;
+    }
+
+    .field input,
+    .field textarea,
+    .field select {
+      width: 100%;
+      font-family: inherit;
+      font-size: 0.95rem;
+      padding: 0.65rem 0.85rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      transition: border-color var(--transition), box-shadow var(--transition);
+      resize: vertical;
+    }
+
+    .field input:focus,
+    .field textarea:focus,
+    .field select:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(79, 110, 247, 0.15);
+    }
+
+    .field .error-text {
+      font-size: 0.78rem;
+      color: var(--danger);
+      margin-top: 0.3rem;
+      min-height: 1em;
+      display: block;
+    }
+
+    .field.invalid input,
+    .field.invalid textarea,
+    .field.invalid select {
+      border-color: var(--danger);
+      box-shadow: 0 0 0 3px rgba(229, 72, 77, 0.12);
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 0.6rem;
+      justify-content: flex-end;
+      margin-top: 1.2rem;
+      flex-wrap: wrap;
+    }
+
+    /* ===== Тост-повідомлення ===== */
+    .toast {
+      position: fixed;
+      bottom: 1.25rem;
+      left: 50%;
+      transform: translateX(-50%) translateY(120%);
+      background: var(--text);
+      color: var(--bg);
+      padding: 0.75rem 1.25rem;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      box-shadow: var(--shadow-lg);
+      z-index: 200;
+      transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.3s;
+      opacity: 0;
+      pointer-events: none;
+      max-width: calc(100vw - 2rem);
+      text-align: center;
+    }
+
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+
+    .toast.success { background: var(--success); color: #fff; }
+    .toast.error   { background: var(--danger); color: #fff; }
+
+    /* ===== Футер ===== */
+    footer {
+      text-align: center;
+      padding: 2rem 1rem 1rem;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    /* ===== Скролбар (десктоп) ===== */
+    @media (min-width: 768px) {
+      ::-webkit-scrollbar { width: 10px; height: 10px; }
+      ::-webkit-scrollbar-track { background: var(--bg); }
+      ::-webkit-scrollbar-thumb {
+        background: var(--border);
+        border-radius: 999px;
+      }
+      ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+    }
+
+    /* ===== Повага до налаштувань зменшення анімацій ===== */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Шапка -->
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+          <line x1="8" y1="13" x2="16" y2="13"/>
+          <line x1="8" y1="17" x2="13" y2="17"/>
+        </svg>
+        <span>Нотатки</span>
+      </div>
+      <div class="header-actions">
+        <button id="themeToggle" class="btn-ghost" aria-label="Перемкнути тему" title="Перемкнути тему">
+          <span id="themeIcon" aria-hidden="true">🌙</span>
+        </button>
+        <button id="addBtn" class="btn-primary">
+          <span aria-hidden="true">＋</span> Нова нотатка
+        </button>
+      </div>
+    </header>
+
+    <!-- Панель керування -->
+    <div class="toolbar">
+      <div class="search-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"/>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <input id="searchInput" type="search" placeholder="Пошук нотаток…" aria-label="Пошук нотаток" autocomplete="off" />
+      </div>
+      <select id="sortSelect" aria-label="Сортування">
+        <option value="newest">Спочатку нові</option>
+        <option value="oldest">Спочатку старі</option>
+        <option value="az">За алфавітом (А-Я)</option>
+      </select>
+    </div>
+
+    <!-- Категорії -->
+    <div class="categories" id="categories" role="group" aria-label="Фільтр за категоріями"></div>
+
+    <!-- Сітка нотаток -->
+    <main>
+      <div class="notes-grid" id="notesGrid" aria-live="polite"></div>
+    </main>
+
+    <footer>
+      <p>Дані зберігаються локально у вашому браузері · <span id="stats"></span></p>
+    </footer>
+  </div>
+
+  <!-- Модальне вікно -->
+  <div class="modal-overlay" id="modalOverlay" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal">
+      <h2 id="modalTitle">Нова нотатка</h2>
+      <form id="noteForm" novalidate>
+        <div class="field" id="titleField">
+          <label for="noteTitle">Заголовок *</label>
+          <input id="noteTitle" type="text" maxlength="100" placeholder="Наприклад: Купити молоко" autocomplete="off" />
+          <span class="error-text" id="titleError"></span>
+        </div>
+
+        <div class="field" id="bodyField">
+          <label for="noteBody">Текст *</label>
+          <textarea id="noteBody" rows="4" maxlength="1000" placeholder="Деталі нотатки…"></textarea>
+          <span class="error-text" id="bodyError"></span>
+        </div>
+
+        <div class="field" id="catField">
+          <label for="noteCategory">Категорія</label>
+          <select id="noteCategory">
+            <option value="Загальне">Загальне</option>
+            <option value="Робота">Робота</option>
+            <option value="Особисте">Особисте</option>
+            <option value="Ідеї">Ідеї</option>
+            <option value="Навчання">Навчання</option>
+          </select>
+          <span class="error-text" id="catError"></span>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn-ghost" id="cancelBtn">Скасувати</button>
+          <button type="submit" class="btn-primary" id="saveBtn">Зберегти</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Тост -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    'use strict';
+
+    /* ============================================================
+       КОНФІГУРАЦІЯ
+       ============================================================ */
+    const STORAGE_KEY = 'notes_app_v1';
+    const THEME_KEY = 'notes_app_theme_v1';
+
+    /* ============================================================
+       СТАН ЗАСТОСУНКУ
+       ============================================================ */
+    let notes = [];               // масив нотаток
+    let currentFilter = 'Усі';    // активна категорія
+    let currentSearch = '';       // поточний пошуковий запит
+    let currentSort = 'newest';   // поточне сортування
+    let editingId = null;         // id нотатки, яку редагуємо (null = створення)
+
+    /* ============================================================
+       ДОПОМІЖНІ ФУНКЦІЇ
+       ============================================================ */
+    // Безпечне збереження у localStorage
+    function saveNotes() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
+        return true;
+      } catch (err) {
+        console.warn('Не вдалося зберегти нотатки:', err);
+        showToast('Не вдалося зберегти дані', 'error');
+        return false;
+      }
+    }
+
+    // Безпечне завантаження з localStorage
+    function loadNotes() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return [];
+        // Валідація структури кожної нотатки
+        return parsed.filter(n =>
+          n && typeof n.id === 'string' &&
+          typeof n.title === 'string' &&
+          typeof n.body === 'string' &&
+          typeof n.category === 'string' &&
+          typeof n.createdAt === 'number'
+        );
+      } catch (err) {
+        console.warn('Не вдалося завантажити нотатки:', err);
+        return [];
+      }
+    }
+
+    // Безпечне збереження теми
+    function saveTheme(theme) {
+      try { localStorage.setItem(THEME_KEY, theme); } catch (err) { /* ignore */ }
+    }
+
+    function loadTheme() {
+      try {
+        return localStorage.getItem(THEME_KEY) || 'light';
+      } catch (err) { return 'light'; }
+    }
+
+    // Генерація унікального ID
+    function uid() {
+      return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    }
+
+    // Безпечне створення елемента з текстом (захист від XSS)
+    function el(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined) node.textContent = text;
+      return node;
+    }
+
+    // Форматування дати
+    function formatDate(ts) {
+      const d = new Date(ts);
+      const now = new Date();
+      const diff = now - d;
+      const min = 60 * 1000, hour = 60 * min, day = 24 * hour;
+
+      if (diff < min) return 'щойно';
+      if (diff < hour) return `${Math.floor(diff / min)} хв тому`;
+      if (diff < day) return `${Math.floor(diff / hour)} год тому`;
+      if (diff < 7 * day) return `${Math.floor(diff / day)} дн тому`;
+
+      return d.toLocaleDateString('uk-UA', {
+        day: '2-digit', month: '2-digit', year: 'numeric'
+      });
+    }
+
+    // Екранування для використання у тексті (додатково, про всяк випадок)
+    function escapeText(str) {
+      return String(str).replace(/[<>&"]/g, ch => ({
+        '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;'
+      }[ch]));
+    }
+
+    /* ============================================================
+       ТОСТ-ПОВІДОМЛЕННЯ
+       ============================================================ */
+    let toastTimer = null;
+    function showToast(message, type = 'info') {
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.className = 'toast ' + type + ' show';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.remove('show');
+      }, 2600);
+    }
+
+    /* ============================================================
+       ТЕМА
+       ============================================================ */
+    function applyTheme(theme) {
+      document.documentElement.setAttribute('data-theme', theme);
+      document.getElementById('themeIcon').textContent = theme === 'dark' ? '☀️' : '🌙';
+      saveTheme(theme);
+    }
+
+    function toggleTheme() {
+      const current = document.documentElement.getAttribute('data-theme') || 'light';
+      applyTheme(current === 'dark' ? 'light' : 'dark');
+    }
+
+    /* ============================================================
+       РЕНДЕРИНГ
+       ============================================================ */
+    // Отримання списку категорій з наявних нотаток + базових
+    function getCategories() {
+      const base = ['Загальне', 'Робота', 'Особисте', 'Ідеї', 'Навчання'];
+      const fromNotes = notes.map(n => n.category);
+      return ['Усі', ...Array.from(new Set([...base, ...fromNotes]))];
+    }
+
+    // Рендер чіпів категорій
+    function renderCategories() {
+      const container = document.getElementById('categories');
+      container.innerHTML = '';
+      const cats = getCategories();
+      cats.forEach(cat => {
+        const btn = el('button', 'chip' + (cat === currentFilter ? ' active' : ''), cat);
+        btn.type = 'button';
+        btn.setAttribute('aria-pressed', cat === currentFilter ? 'true' : 'false');
+        btn.addEventListener('click', () => {
+          currentFilter = cat;
+          renderCategories();
+          renderNotes();
+        });
+        container.appendChild(btn);
+      });
+    }
+
+    // Фільтрація + сортування нотаток
+    function getVisibleNotes() {
+      let list = notes.slice();
+
+      if (currentFilter !== 'Усі') {
+        list = list.filter(n => n.category === currentFilter);
+      }
+
+      if (currentSearch) {
+        const q = currentSearch.toLowerCase();
+        list = list.filter(n =>
+          n.title.toLowerCase().includes(q) ||
+          n.body.toLowerCase().includes(q) ||
+          n.category.toLowerCase().includes(q)
+        );
+      }
+
+      if (currentSort === 'newest') list.sort((a, b) => b.createdAt - a.createdAt);
+      else if (currentSort === 'oldest') list.sort((a, b) => a.createdAt - b.createdAt);
+      else if (currentSort === 'az') list.sort((a, b) => a.title.localeCompare(b.title, 'uk'));
+
+      return list;
+    }
+
+    // Створення SVG-іконки
+    function makeIcon(pathData, viewBox = '0 0 24 24') {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', viewBox);
+      svg.setAttribute('fill', 'none');
+      svg.setAttribute('stroke', 'currentColor');
+      svg.setAttribute('stroke-width', '2');
+      svg.setAttribute('stroke-linecap', 'round');
+      svg.setAttribute('stroke-linejoin', 'round');
+      svg.setAttribute('aria-hidden', 'true');
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', pathData);
+      svg.appendChild(path);
+      return svg;
+    }
+
+    // Рендер сітки нотаток
+    function renderNotes() {
+      const grid = document.getElementById('notesGrid');
+      grid.innerHTML = '';
+      const visible = getVisibleNotes();
+
+      // Оновлення статистики
+      const statsEl = document.getElementById('stats');
+      if (statsEl) {
+        statsEl.textContent = `Всього: ${notes.length} · Показано: ${visible.length}`;
+      }
+
+      if (visible.length === 0) {
+        const empty = el('div', 'empty-state');
+        const emoji = el('span', 'emoji', notes.length === 0 ? '📝' : '🔍');
+        const h2 = el('h2', '', notes.length === 0 ? 'Ще немає нотаток' : 'Нічого не знайдено');
+        const p = el('p', '', notes.length === 0
+          ? 'Натисніть «Нова нотатка», щоб створити першу.'
+          : 'Спробуйте змінити пошук або категорію.');
+        empty.append(emoji, h2, p);
+        grid.appendChild(empty);
+        return;
+      }
+
+      visible.forEach(note => {
+        grid.appendChild(createNoteCard(note));
+      });
+    }
+
+    // Створення картки нотатки
+    function createNoteCard(note) {
+      const card = el('article', 'note-card');
+
+      // Заголовок + категорія
+      const head = el('div', 'note-head');
+      const title = el('h3', 'note-title', note.title);
+      const cat = el('span', 'note-cat', note.category);
+      head.append(title, cat);
+
+      // Тіло
+      const body = el('p', 'note-body', note.body);
+
+      // Футер: дата + дії
+      const foot = el('div', 'note-foot');
+      const date = el('span', '', formatDate(note.createdAt));
+
+      const actions = el('div', 'note-actions');
+
+      const editBtn = el('button', 'icon-btn');
+      editBtn.type = 'button';
+      editBtn.setAttribute('aria-label', 'Редагувати нотатку');
+      editBtn.title = 'Редагувати';
+      editBtn.appendChild(makeIcon('M12 20h9 M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z'));
+      editBtn.addEventListener('click', () => openModal(note));
+
+      const delBtn = el('button', 'icon-btn danger');
+      delBtn.type = 'button';
+      delBtn.setAttribute('aria-label', 'Видалити нотатку');
+      delBtn.title = 'Видалити';
+      delBtn.appendChild(makeIcon('M3 6h18 M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2 M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6'));
+      delBtn.addEventListener('click', () => deleteNote(note.id));
+
+      actions.append(editBtn, delBtn);
+      foot.append(date, actions);
+
+      card.append(head, body, foot);
+      return card;
+    }
+
+    /* ============================================================
+       CRUD-ОПЕРАЦІЇ
+       ============================================================ */
+    function deleteNote(id) {
+      if (!confirm('Видалити цю нотатку?')) return;
+      notes = notes.filter(n => n.id !== id);
+      if (saveNotes()) {
+        renderNotes();
+        showToast('Нотатку видалено', 'success');
+      }
+    }
+
+    function openModal(note = null) {
+      editingId = note ? note.id : null;
+      const overlay = document.getElementById('modalOverlay');
+      const titleEl = document.getElementById('modalTitle');
+      const titleInput = document.getElementById('noteTitle');
+      const bodyInput = document.getElementById('noteBody');
+      const catSelect = document.getElementById('noteCategory');
+
+      // Очищення помилок
+      clearErrors();
+
+      if (note) {
+        titleEl.textContent = 'Редагувати нотатку';
+        titleInput.value = note.title;
+        bodyInput.value = note.body;
+        catSelect.value = note.category;
+      } else {
+        titleEl.textContent = 'Нова нотатка';
+        titleInput.value = '';
+        bodyInput.value = '';
+        catSelect.value = 'Загальне';
+      }
+
+      overlay.classList.add('open');
+      // Фокус на перше поле після анімації
+      setTimeout(() => titleInput.focus(), 100);
+    }
+
+    function closeModal() {
+      const overlay = document.getElementById('modalOverlay');
+      overlay.classList.remove('open');
+      editingId = null;
+      clearErrors();
+    }
+
+    /* ============================================================
+       ВАЛІДАЦІЯ
+       ============================================================ */
+    function clearErrors() {
+      ['titleField', 'bodyField', 'catField'].forEach(id => {
+        document.getElementById(id).classList.remove('invalid');
+      });
+      ['titleError', 'bodyError', 'catError'].forEach(id => {
+        document.getElementById(id).textContent = '';
+      });
+    }
+
+    function setError(fieldId, errorId, message) {
+      document.getElementById(fieldId).classList.add('invalid');
+      document.getElementById(errorId).textContent = message;
+    }
+
+    function validateForm(title, body, category) {
+      clearErrors();
+      let valid = true;
+
+      const trimmedTitle = title.trim();
+      const trimmedBody = body.trim();
+
+      if (!trimmedTitle) {
+        setError('titleField', 'titleError', 'Введіть заголовок');
+        valid = false;
+      } else if (trimmedTitle.length > 100) {
+        setError('titleField', 'titleError', 'Максимум 100 символів');
+        valid = false;
+      }
+
+      if (!trimmedBody) {
+        setError('bodyField', 'bodyError', 'Введіть текст нотатки');
+        valid = false;
+      } else if (trimmedBody.length > 1000) {
+        setError('bodyField', 'bodyError', 'Максимум 1000 символів');
+        valid = false;
+      }
+
+      if (!category) {
+        setError('catField', 'catError', 'Оберіть категорію');
+        valid = false;
+      }
+
+      return valid;
+    }
+
+    /* ============================================================
+       ОБРОБНИК ФОРМИ
+       ============================================================ */
+    function handleFormSubmit(e) {
+      e.preventDefault();
+
+      const titleInput = document.getElementById('noteTitle');
+      const bodyInput = document.getElementById('noteBody');
+      const catSelect = document.getElementById('noteCategory');
+
+      const title = titleInput.value;
+      const body = bodyInput.value;
+      const category = catSelect.value;
+
+      if (!validateForm(title, body, category)) {
+        showToast('Перевірте заповнення полів', 'error');
+        return;
+      }
+
+      const trimmedTitle = title.trim();
+      const trimmedBody = body.trim();
+
+      if (editingId) {
+        // Редагування
+        const idx = notes.findIndex(n => n.id === editingId);
+        if (idx === -1) {
+          showToast('Нотатку не знайдено', 'error');
+          closeModal();
+          return;
+        }
+        notes[idx] = {
+          ...notes[idx],
+          title: trimmedTitle,
+          body: trimmedBody,
+          category,
+          updatedAt: Date.now()
+        };
+        if (saveNotes()) {
+          renderNotes();
+          renderCategories();
+          closeModal();
+          showToast('Зміни збережено', 'success');
+        }
+      } else {
+        // Створення
+        const newNote = {
+          id: uid(),
+          title: trimmedTitle,
+          body: trimmedBody,
+          category,
+          createdAt: Date.now(),
+          updatedAt: Date.now()
+        };
+        notes.unshift(newNote);
+        if (saveNotes()) {
+          renderNotes();
+          renderCategories();
+          closeModal();
+          showToast('Нотатку створено', 'success');
+        }
+      }
+    }
+
+    /* ============================================================
+       ІНІЦІАЛІЗАЦІЯ
+       ============================================================ */
+    function init() {
+      // Тема
+      applyTheme(loadTheme());
+
+      // Завантаження нотаток
+      notes = loadNotes();
+
+      // Обробники
+      document.getElementById('themeToggle').addEventListener('click', toggleTheme);
+      document.getElementById('addBtn').addEventListener('click', () => openModal());
+      document.getElementById('cancelBtn').addEventListener('click', closeModal);
+      document.getElementById('noteForm').addEventListener('submit', handleFormSubmit);
+
+      // Закриття модалки по кліку на оверлей
+      document.getElementById('modalOverlay').addEventListener('click', (e) => {
+        if (e.target.id === 'modalOverlay') closeModal();
+      });
+
+      // Закриття по Escape
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeModal();
+      });
+
+      // Пошук
+      const searchInput = document.getElementById('searchInput');
+      let searchDebounce = null;
+      searchInput.addEventListener('input', (e) => {
+        clearTimeout(searchDebounce);
+        searchDebounce = setTimeout(() => {
+          currentSearch = e.target.value.trim();
+          renderNotes();
+        }, 200);
+      });
+
+      // Сортування
+      document.getElementById('sortSelect').addEventListener('change', (e) => {
+        currentSort = e.target.value;
+        renderNotes();
+      });
+
+      // Перший рендер
+      renderCategories();
+      renderNotes();
+    }
+
+    // Запуск після завантаження DOM
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
+  </script>
+</body>
+</html>
